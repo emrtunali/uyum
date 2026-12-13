@@ -21,10 +21,11 @@ test("rejects unknown mode, short job, missing CV, wrong type and big files", ()
   assert.match(validateInput({ mode: "aday", job, pdfSize: LIMITS.maxPdfBytes + 1, pdfType: "application/pdf" })!, /5 MB/);
 });
 
-test("analysis schema bounds the score", () => {
-  const base = { verdict: "orta", summary: "", profile_label: "", matched: [], missing: [], strengths: [], gaps: [], next_steps: [] };
-  assert.ok(AnalysisSchema.safeParse({ ...base, score: 70 }).success);
-  assert.ok(!AnalysisSchema.safeParse({ ...base, score: 140 }).success);
+test("analysis schema rejects unknown statuses", () => {
+  const row = { requirement: "Python", importance: "zorunlu", status: "var", evidence: "3 Python projesi" };
+  const base = { profile_label: "", summary: "", next_steps: [] };
+  assert.ok(AnalysisSchema.safeParse({ ...base, requirements: [row] }).success);
+  assert.ok(!AnalysisSchema.safeParse({ ...base, requirements: [{ ...row, status: "belki" }] }).success);
 });
 
 test("rate limit blocks after the limit and frees up after the window", () => {

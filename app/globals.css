@@ -1,20 +1,37 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f7f8fa;
-  --foreground: #0e1a2b;
-}
-
+/* Paper and ink: uyum reads like a marked-up document, not a dashboard. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-accent: #0f9d8f;
-  --color-ink: #0e1a2b;
-  --font-sans: var(--font-geist-sans);
+  --color-paper: #f3eee4;
+  --color-sheet: #fbf8f2;
+  --color-ink: #1c1b19;
+  --color-muted: #6f6a60;
+  --color-rule: #d9d1c3;
+  --color-met: #2f6b4f;
+  --color-part: #b98324;
+  --color-miss: #c8452c;
+  --font-serif: var(--font-fraunces);
+  --font-mono: var(--font-plex-mono);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-fraunces), Georgia, serif;
+}
+
+/* faint ruled-paper lines on the input sheets */
+.ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 27px,
+    color-mix(in srgb, var(--color-rule) 55%, transparent) 27px,
+    color-mix(in srgb, var(--color-rule) 55%, transparent) 28px
+  );
+  line-height: 28px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-miss) 25%, transparent);
 }

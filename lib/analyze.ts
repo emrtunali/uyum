@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { AnalysisSchema, type Analysis, type AnalyzeInput } from "./schema";
+import { AnalysisSchema, type AnalyzeInput, type Result } from "./schema";
+import { toResult } from "./score";
 import { SYSTEM_PROMPT, modeInstructions } from "./prompt";
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
@@ -18,7 +19,7 @@ export class AnalyzeError extends Error {
   }
 }
 
-export async function analyze(input: AnalyzeInput): Promise<Analysis> {
+export async function analyze(input: AnalyzeInput): Promise<Result> {
   const cvBlock: Anthropic.Beta.BetaContentBlockParam =
     input.cv.kind === "pdf"
       ? {
@@ -61,5 +62,7 @@ export async function analyze(input: AnalyzeInput): Promise<Analysis> {
   if (response.stop_reason === "refusal") throw new AnalyzeError("Bu içerik analiz edilemedi.", 422);
   if (response.stop_reason === "max_tokens" || !response.parsed_output)
     throw new AnalyzeError("Analiz tamamlanamadı, tekrar deneyin.", 502);
-  return response.parsed_output;
+  if (response.parsed_output.requirements.length === 0)
+    throw new AnalyzeError("İlanda değerlendirilebilecek bir şart bulunamadı.", 422);
+  return toResult(response.parsed_output);
 }

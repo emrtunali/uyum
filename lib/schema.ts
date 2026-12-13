@@ -3,22 +3,32 @@ import * as z from "zod/v4";
 export const MODES = ["aday", "isveren"] as const;
 export type Mode = (typeof MODES)[number];
 
-/** What the model must return for one CV against one job posting. */
+/**
+ * What the model returns: the posting broken into requirements, each one checked against the CV
+ * with a piece of evidence. The score is NOT asked from the model; lib/score.ts computes it from
+ * this table so every point can be traced back to a line of the posting.
+ */
+export const RequirementSchema = z.object({
+  requirement: z.string(),
+  importance: z.enum(["zorunlu", "tercih"]),
+  status: z.enum(["var", "kısmen", "yok"]),
+  // A short quote or paraphrase from the CV, or "CV'de geçmiyor".
+  evidence: z.string(),
+});
+
 export const AnalysisSchema = z.object({
-  score: z.number().int().min(0).max(100),
-  verdict: z.enum(["güçlü", "orta", "zayıf"]),
-  summary: z.string(),
-  // Short, anonymous description of the candidate (no name, age, gender, photo, nationality).
+  // Anonymous: role and level only, never a name.
   profile_label: z.string(),
-  matched: z.array(z.string()),
-  missing: z.array(z.string()),
-  strengths: z.array(z.string()),
-  gaps: z.array(z.string()),
-  // aday: honest CV improvements; isveren: interview questions to verify the gaps.
+  summary: z.string(),
+  requirements: z.array(RequirementSchema),
+  // aday: honest CV improvements; isveren: interview questions that check the weak rows.
   next_steps: z.array(z.string()),
 });
 
+export type Requirement = z.infer<typeof RequirementSchema>;
 export type Analysis = z.infer<typeof AnalysisSchema>;
+export type Verdict = "güçlü" | "orta" | "zayıf";
+export type Result = Analysis & { score: number; verdict: Verdict; met: number; total: number };
 
 export const LIMITS = {
   maxPdfBytes: 5 * 1024 * 1024,

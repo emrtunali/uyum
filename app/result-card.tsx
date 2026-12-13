@@ -1,96 +1,100 @@
-import type { Analysis, Mode } from "@/lib/schema";
+import type { Mode, Result } from "@/lib/schema";
+import { CREDIT, WEIGHT } from "@/lib/score";
+import { Overlap, StatusGlyph } from "./marks";
 
-function color(score: number) {
-  return score >= 75 ? "#0f9d8f" : score >= 50 ? "#d99a1e" : "#d4533b";
-}
+const VERDICT_NOTE = {
+  güçlü: "Zorunlu şartların hepsi karşılanıyor.",
+  orta: "Temel uyum var; birkaç şart eksik ya da belirsiz.",
+  zayıf: "İlanın önemli şartlarının çoğu CV'de görünmüyor.",
+} as const;
 
-export function ScoreBadge({ score, small = false }: { score: number; small?: boolean }) {
-  const size = small ? 48 : 96;
-  const stroke = small ? 5 : 9;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
+function Ledger({ result }: { result: Result }) {
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Uyum puanı ${score}`}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e5e7eb" strokeWidth={stroke} />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke={color(score)}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={`${(score / 100) * c} ${c}`}
-        transform={`rotate(-90 ${size / 2} ${size / 2})`}
-      />
-      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fontSize={small ? 15 : 28} fontWeight={700} fill="#0e1a2b">
-        {score}
-      </text>
-    </svg>
-  );
-}
-
-function List({ title, items, tone }: { title: string; items: string[]; tone: "good" | "bad" | "plain" }) {
-  if (!items.length) return null;
-  const dot = tone === "good" ? "bg-accent" : tone === "bad" ? "bg-red-400" : "bg-slate-400";
-  return (
-    <section>
-      <h3 className="mb-2 text-sm font-semibold">{title}</h3>
-      <ul className="space-y-1.5">
-        {items.map((t, i) => (
-          <li key={i} className="flex gap-2 text-sm leading-snug text-slate-700">
-            <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dot}`} />
-            {t}
-          </li>
+    <table className="w-full border-collapse text-left">
+      <thead>
+        <tr className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+          <th className="w-8 pb-2 font-normal" />
+          <th className="pb-2 font-normal">İlanın istediği</th>
+          <th className="hidden pb-2 font-normal sm:table-cell">CV&apos;deki kanıt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {result.requirements.map((r, i) => (
+          <tr key={i} className="border-t border-rule align-top">
+            <td className="py-3 pr-2 pt-[18px]">
+              <StatusGlyph status={r.status} />
+            </td>
+            <td className="py-3 pr-4">
+              <span className="text-[17px] leading-snug">{r.requirement}</span>
+              <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-muted">
+                {r.importance === "zorunlu" ? "zorunlu" : "tercih"}
+              </span>
+              <p className="mt-1 text-[15px] italic leading-snug text-muted sm:hidden">“{r.evidence}”</p>
+            </td>
+            <td className="hidden py-3 text-[15px] italic leading-snug text-muted sm:table-cell">
+              {r.evidence === "CV'de geçmiyor" ? <span className="not-italic text-miss">CV&apos;de geçmiyor</span> : `“${r.evidence}”`}
+            </td>
+          </tr>
         ))}
-      </ul>
-    </section>
+      </tbody>
+    </table>
   );
 }
 
-function Chips({ items, tone }: { items: string[]; tone: "good" | "bad" }) {
+function HowScored({ result }: { result: Result }) {
+  const total = result.requirements.reduce((s, r) => s + WEIGHT[r.importance], 0);
+  const got = result.requirements.reduce((s, r) => s + WEIGHT[r.importance] * CREDIT[r.status], 0);
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {items.map((t, i) => (
-        <span
-          key={i}
-          className={`rounded-full px-2.5 py-1 text-xs ${tone === "good" ? "bg-teal-50 text-teal-800" : "bg-red-50 text-red-700"}`}
-        >
-          {t}
-        </span>
-      ))}
-    </div>
+    <details className="font-mono text-xs text-muted">
+      <summary className="cursor-pointer select-none hover:text-ink">Puan nasıl hesaplandı?</summary>
+      <p className="mt-2 leading-relaxed">
+        Zorunlu şart 2, tercih 1 puan ağırlığında. “var” tam, “kısmen” yarım puan alır, “yok” almaz.
+        <br />
+        Bu ilanda: {got.toLocaleString("tr-TR")} / {total} → %{result.score}. Model puan uydurmaz; puan yukarıdaki tablodan hesaplanır.
+      </p>
+    </details>
   );
 }
 
-export function ResultCard({ result, mode, bare = false }: { result: Analysis; mode: Mode; bare?: boolean }) {
+export function ResultCard({ result, mode, compact = false }: { result: Result; mode: Mode; compact?: boolean }) {
   return (
-    <div className={bare ? "space-y-5" : "space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200"}>
-      {!bare && (
-        <div className="flex items-center gap-5">
-          <ScoreBadge score={result.score} />
+    <article className={compact ? "space-y-6" : "space-y-8 border border-rule bg-sheet px-6 py-8 shadow-[0_1px_0_#d9d1c3,0_12px_30px_-18px_rgba(28,27,25,.35)] sm:px-10"}>
+      {!compact && (
+        <header className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+          <Overlap score={result.score} />
           <div>
-            <p className="text-sm uppercase tracking-wide text-slate-500">Uyum: {result.verdict}</p>
-            <p className="mt-1 leading-snug">{result.summary}</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+              Uyum raporu · {result.met}/{result.total} şart karşılanıyor
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold">
+              {result.verdict === "güçlü" ? "Güçlü uyum" : result.verdict === "orta" ? "Orta uyum" : "Zayıf uyum"}
+            </h2>
+            <p className="mt-1 text-sm text-muted">{VERDICT_NOTE[result.verdict]}</p>
+            <p className="mt-3 text-[17px] leading-relaxed">{result.summary}</p>
           </div>
-        </div>
+        </header>
       )}
-      {bare && <p className="leading-snug">{result.summary}</p>}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <h3 className="mb-2 text-sm font-semibold">Eşleşen</h3>
-          <Chips items={result.matched} tone="good" />
-        </div>
-        <div>
-          <h3 className="mb-2 text-sm font-semibold">Eksik</h3>
-          <Chips items={result.missing} tone="bad" />
-        </div>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <List title="Güçlü yanlar" items={result.strengths} tone="good" />
-        <List title="Açık noktalar" items={result.gaps} tone="bad" />
-      </div>
-      <List title={mode === "aday" ? "CV'yi güçlendirmek için" : "Mülakatta sorulabilecekler"} items={result.next_steps} tone="plain" />
-    </div>
+      {compact && <p className="text-[17px] leading-relaxed">{result.summary}</p>}
+
+      <Ledger result={result} />
+
+      {result.next_steps.length > 0 && (
+        <section>
+          <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+            {mode === "aday" ? "Bu ilan için CV'nizde" : "Mülakatta sorun"}
+          </h3>
+          <ol className="mt-3 space-y-2">
+            {result.next_steps.map((s, i) => (
+              <li key={i} className="flex gap-3 text-[16px] leading-snug">
+                <span className="font-mono text-xs text-miss">{String(i + 1).padStart(2, "0")}</span>
+                {s}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <HowScored result={result} />
+    </article>
   );
 }
