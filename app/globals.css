@@ -1,37 +1,47 @@
 @import "tailwindcss";
 
-/* Paper and ink: uyum reads like a marked-up document, not a dashboard. */
+/* One ink, one colour. Everything else is space. */
 @theme inline {
-  --color-paper: #f3eee4;
-  --color-sheet: #fbf8f2;
-  --color-ink: #1c1b19;
-  --color-muted: #6f6a60;
-  --color-rule: #d9d1c3;
-  --color-met: #2f6b4f;
-  --color-part: #b98324;
-  --color-miss: #c8452c;
-  --font-serif: var(--font-fraunces);
-  --font-mono: var(--font-plex-mono);
+  --color-paper: #fafaf7;
+  --color-ink: #121212;
+  --color-soft: #6b6b66;
+  --color-faint: #a9a9a2;
+  --color-line: #e7e6e0;
+  --color-cobalt: #2747f5;
+  --color-cobalt-soft: #e9edff;
+  --font-sans: var(--font-schibsted);
 }
 
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: var(--font-fraunces), Georgia, serif;
-}
-
-/* faint ruled-paper lines on the input sheets */
-.ruled {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 27px,
-    color-mix(in srgb, var(--color-rule) 55%, transparent) 27px,
-    color-mix(in srgb, var(--color-rule) 55%, transparent) 28px
-  );
-  line-height: 28px;
+  font-family: var(--font-schibsted), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-miss) 25%, transparent);
+  background: var(--color-cobalt-soft);
+}
+
+/* the two circles drift towards each other while uyum reads */
+@keyframes meet {
+  0%, 100% { transform: translateX(var(--from)); }
+  50% { transform: translateX(var(--to)); }
+}
+.meet-left { --from: -14px; --to: 6px; animation: meet 2.4s ease-in-out infinite; }
+.meet-right { --from: 14px; --to: -6px; animation: meet 2.4s ease-in-out infinite; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .meet-left, .meet-right, .rise { animation: none; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
 }

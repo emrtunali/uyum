@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
-import { Fraunces, IBM_Plex_Mono } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin", "latin-ext"] });
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500"],
-});
+const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
-  title: "uyum · ilan ile CV nerede buluşuyor?",
+  title: "uyum",
   description:
-    "İş ilanını şartlarına ayırır, her şartı CV'de kanıtıyla arar. Puan bu tablodan hesaplanır; CV'ler saklanmaz.",
+    "İlanı şart şart okur, her şartı CV'nde kanıtıyla arar. Ne var, ne eksik, en hızlı neyi kapatabilirsin. CV'n saklanmaz.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="tr" className={`${fraunces.variable} ${plexMono.variable} h-full antialiased`}>
+    <html lang="tr" className={`${schibsted.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

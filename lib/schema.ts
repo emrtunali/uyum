@@ -19,16 +19,26 @@ export const RequirementSchema = z.object({
 export const AnalysisSchema = z.object({
   // Anonymous: role and level only, never a name.
   profile_label: z.string(),
-  summary: z.string(),
+  // One sentence a person would actually say: the strongest point and the biggest gap.
+  headline: z.string(),
   requirements: z.array(RequirementSchema),
-  // aday: honest CV improvements; isveren: interview questions that check the weak rows.
-  next_steps: z.array(z.string()),
+  // The single most valuable move for this posting.
+  top_move: z.object({ title: z.string(), why: z.string() }),
+  // Gaps that can realistically be closed soon, with an honest effort estimate.
+  quick_wins: z.array(
+    z.object({ skill: z.string(), effort: z.enum(["1 gün", "1 hafta", "1 ay"]), how: z.string() }),
+  ),
+  // aday: questions this CV will likely trigger; isveren: questions to ask. hint = what a good answer shows.
+  likely_questions: z.array(z.object({ question: z.string(), why: z.string(), hint: z.string() })),
+  // Reading between the lines of the posting: seniority signals, unusual demands, what really matters.
+  posting_signals: z.array(z.string()),
 });
 
 export type Requirement = z.infer<typeof RequirementSchema>;
 export type Analysis = z.infer<typeof AnalysisSchema>;
 export type Verdict = "güçlü" | "orta" | "zayıf";
-export type Result = Analysis & { score: number; verdict: Verdict; met: number; total: number };
+export type WhatIf = { requirement: string; score: number };
+export type Result = Analysis & { score: number; verdict: Verdict; met: number; total: number; what_if: WhatIf[] };
 
 export const LIMITS = {
   maxPdfBytes: 5 * 1024 * 1024,

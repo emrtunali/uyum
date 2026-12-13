@@ -23,7 +23,7 @@ test("rejects unknown mode, short job, missing CV, wrong type and big files", ()
 
 test("analysis schema rejects unknown statuses", () => {
   const row = { requirement: "Python", importance: "zorunlu", status: "var", evidence: "3 Python projesi" };
-  const base = { profile_label: "", summary: "", next_steps: [] };
+  const base = { profile_label: "", headline: "", top_move: { title: "", why: "" }, quick_wins: [], likely_questions: [], posting_signals: [] };
   assert.ok(AnalysisSchema.safeParse({ ...base, requirements: [row] }).success);
   assert.ok(!AnalysisSchema.safeParse({ ...base, requirements: [{ ...row, status: "belki" }] }).success);
 });

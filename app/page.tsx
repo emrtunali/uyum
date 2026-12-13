@@ -1,15 +1,16 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import type { Mode, Result } from "@/lib/schema";
-import { ResultCard } from "./result-card";
-import { Overlap, Strip } from "./marks";
 import { DEMO_JOB, DEMO_RESULT } from "@/lib/demo";
-
-type Row = { file: string; status: "sırada" | "okunuyor" | "tamam" | "hata"; result?: Result; error?: string };
+import { LIMITS } from "@/lib/schema";
+import { ResultCard } from "./result-card";
+import { Circles, Strip } from "./marks";
 
 const MAX_CANDIDATES = 10;
+const READING_STEPS = ["İlanı şartlarına ayırıyorum", "Her şartı CV'nde arıyorum", "Kanıtları tartıyorum", "Puanı hesaplıyorum"];
 
 async function callApi(mode: Mode, job: string, cv: File | null, cvText: string): Promise<Result> {
   const fd = new FormData();
@@ -18,193 +19,217 @@ async function callApi(mode: Mode, job: string, cv: File | null, cvText: string)
   if (cv) fd.set("cv", cv);
   else fd.set("cvText", cvText);
   const res = await fetch("/api/analyze", { method: "POST", body: fd });
-  const data = await res.json().catch(() => ({ error: "Sunucudan geçersiz yanıt." }));
-  if (!res.ok) throw new Error(data.error || "Analiz başarısız.");
+  const data = await res.json().catch(() => ({ error: "Sunucudan geçersiz yanıt geldi." }));
+  if (!res.ok) throw new Error(data.error || "Analiz yapılamadı.");
   return data as Result;
 }
-
-const sheet = "relative border border-rule bg-sheet p-5 shadow-[0_1px_0_#d9d1c3]";
-const sheetLabel = "mb-3 flex items-baseline justify-between font-mono text-[11px] uppercase tracking-[0.16em] text-muted";
-const area = "ruled w-full resize-y bg-transparent text-[16px] outline-none placeholder:text-muted/70";
-const primary =
-  "inline-flex items-center gap-3 bg-ink px-6 py-3.5 font-mono text-sm uppercase tracking-[0.14em] text-sheet transition hover:bg-miss disabled:opacity-50";
 
 export default function Home() {
   const [mode, setMode] = useState<Mode>("aday");
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 pb-16 pt-10 sm:px-8">
-      <nav className="flex items-center justify-between border-b border-rule pb-4">
-        <div className="flex items-center gap-2">
-          <Overlap size={40} label={false} />
-          <span className="text-2xl font-semibold tracking-tight">uyum</span>
-        </div>
-        <div role="tablist" className="flex gap-6 font-mono text-xs uppercase tracking-[0.14em]">
-          {(
-            [
-              ["aday", "İş arıyorum"],
-              ["isveren", "İşe alıyorum"],
-            ] as const
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => setMode(m)}
-              className={`border-b-2 pb-1 transition ${mode === m ? "border-miss text-ink" : "border-transparent text-muted hover:text-ink"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <main className="mx-auto w-full max-w-[720px] px-6 pb-24 pt-8">
+      <nav className="no-print flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <Circles size={44} /> uyum
+        </Link>
+        <button onClick={() => setMode(mode === "aday" ? "isveren" : "aday")} className="text-sm text-soft hover:text-ink">
+          {mode === "aday" ? "İşe alım mı yapıyorsun? →" : "← İş arıyorum"}
+        </button>
       </nav>
-
-      <header className="max-w-3xl py-12">
-        <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
-          İlanın istediği ile CV&apos;nin anlattığı <em className="font-normal text-miss">nerede buluşuyor?</em>
-        </h1>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
-          {mode === "aday"
-            ? "uyum ilanı şartlarına ayırır ve her birini CV'nizde kanıtıyla arar. Ne var, ne eksik, neyi daha görünür yazmalısınız, tek sayfada."
-            : "Her aday aynı şart listesine göre, adsız ve gerekçeli olarak değerlendirilir. İsim, yaş, cinsiyet ve fotoğraf hesaba katılmaz; karar sizde kalır."}
-        </p>
-      </header>
-
       {mode === "aday" ? (
         <Suspense>
-          <CandidateView />
+          <CandidateFlow />
         </Suspense>
       ) : (
-        <EmployerView />
+        <EmployerFlow />
       )}
-
-      <footer className="mt-20 grid gap-6 border-t border-rule pt-6 font-mono text-[11px] leading-relaxed text-muted sm:grid-cols-3">
-        <p>CV&apos;ler kaydedilmez. Dosya yalnızca analiz süresince bellekte durur.</p>
-        <p>Puan, modelin tahmini değil: şart tablosundan açık bir formülle hesaplanır.</p>
-        <p>Yapay zekâ hata yapabilir. Bu bir ön değerlendirmedir, karar yerine geçmez.</p>
-      </footer>
     </main>
   );
 }
 
-function JobSheet({ value, onChange, n }: { value: string; onChange: (v: string) => void; n: string }) {
+function Reading() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => Math.min(x + 1, READING_STEPS.length - 1)), 9000);
+    return () => clearInterval(t);
+  }, []);
   return (
-    <label className={sheet}>
-      <span className={sheetLabel}>
-        <span>{n} · İlan</span>
-        <span>{value.length > 0 ? `${value.length.toLocaleString("tr-TR")} karakter` : ""}</span>
-      </span>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={11}
-        placeholder="İlanın tamamını yapıştırın: sorumluluklar, aranan nitelikler, tercih sebepleri…"
-        className={area}
-      />
-    </label>
+    <div className="flex flex-col items-center py-24 text-center" aria-live="polite">
+      <Circles reading />
+      <p className="mt-4 text-lg">{READING_STEPS[i]}…</p>
+      <p className="mt-1 text-sm text-faint">Genelde 30–60 saniye sürüyor.</p>
+    </div>
   );
 }
 
-function FilePick({ multiple, files, onPick }: { multiple?: boolean; files: File[]; onPick: (f: File[]) => void }) {
+function JobInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="flex min-h-[308px] cursor-pointer flex-col items-center justify-center gap-3 border border-dashed border-rule text-center transition hover:border-ink">
+    <textarea
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      rows={value ? 10 : 5}
+      placeholder="İlanı olduğu gibi buraya yapıştır."
+      className="w-full resize-none rounded-2xl border border-line bg-white p-5 text-[17px] leading-relaxed outline-none transition placeholder:text-faint focus:border-cobalt"
+    />
+  );
+}
+
+function DropZone({ files, multiple, onPick }: { files: File[]; multiple?: boolean; onPick: (f: File[]) => void }) {
+  const [over, setOver] = useState(false);
+  return (
+    <label
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        onPick(Array.from(e.dataTransfer.files).filter((f) => f.type === "application/pdf"));
+      }}
+      className={`flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-8 text-center transition ${
+        over ? "border-cobalt bg-cobalt-soft" : "border-line bg-white hover:border-soft"
+      }`}
+    >
       <input type="file" accept="application/pdf" multiple={multiple} className="sr-only"
         onChange={(e) => onPick(Array.from(e.target.files ?? []))} />
       {files.length === 0 ? (
         <>
-          <span className="text-xl">{multiple ? "CV'leri buraya bırakın" : "CV'nizi buraya bırakın"}</span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-            PDF · en fazla 5 MB{multiple ? ` · ${MAX_CANDIDATES} dosya` : ""}
-          </span>
+          <span className="text-[17px]">{multiple ? "CV'leri buraya bırak" : "CV'ni buraya bırak"}</span>
+          <span className="mt-1 text-sm text-faint">ya da seçmek için tıkla · PDF, en fazla 5 MB</span>
         </>
       ) : (
-        <ul className="space-y-1 px-4 text-[15px]">
-          {files.map((f) => (
-            <li key={f.name}>📄 {f.name}</li>
-          ))}
-          <li className="pt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">değiştirmek için tıklayın</li>
-        </ul>
+        <>
+          <span className="text-[17px]">{files.length === 1 ? files[0].name : `${files.length} CV seçildi`}</span>
+          <span className="mt-1 text-sm text-faint">değiştirmek için tıkla</span>
+        </>
       )}
     </label>
   );
 }
 
-function CandidateView() {
+function Step({ n, title, children, show = true }: { n: number; title: string; children: React.ReactNode; show?: boolean }) {
+  if (!show) return null;
+  return (
+    <section className="rise">
+      <h2 className="mb-4 flex items-baseline gap-3 text-xl font-medium">
+        <span className="text-faint" style={{ fontFeatureSettings: "'tnum'" }}>{n}</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Go({ children, disabled }: { children: React.ReactNode; disabled?: boolean }) {
+  return (
+    <button disabled={disabled}
+      className="rise rounded-full bg-ink px-8 py-4 text-[17px] font-medium text-white transition hover:bg-cobalt disabled:cursor-not-allowed disabled:opacity-30">
+      {children}
+    </button>
+  );
+}
+
+function CandidateFlow() {
   // /?ornek opens straight on the example report (used for screenshots and shared links)
   const startWithDemo = useSearchParams().has("ornek");
   const [job, setJob] = useState(startWithDemo ? DEMO_JOB : "");
   const [file, setFile] = useState<File | null>(null);
   const [cvText, setCvText] = useState("");
-  const [usePaste, setUsePaste] = useState(false);
+  const [paste, setPaste] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(startWithDemo ? DEMO_RESULT : null);
+  const top = useRef<HTMLDivElement>(null);
 
-  function showDemo() {
-    setJob(DEMO_JOB);
-    setError(null);
-    setResult(DEMO_RESULT);
-  }
+  const jobReady = job.trim().length >= LIMITS.minJobChars;
+  const cvReady = paste ? cvText.trim().length > 40 : file !== null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    setResult(null);
     try {
-      setResult(await callApi("aday", job, usePaste ? null : file, usePaste ? cvText : ""));
+      setResult(await callApi("aday", job, paste ? null : file, paste ? cvText : ""));
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Analiz başarısız.");
+      setError(err instanceof Error ? err.message : "Analiz yapılamadı.");
     } finally {
       setLoading(false);
     }
   }
 
-  return (
-    <form onSubmit={submit} className="space-y-8">
-      <div className="grid gap-5 md:grid-cols-2">
-        <JobSheet value={job} onChange={setJob} n="01" />
-        <div className={sheet}>
-          <div className={sheetLabel}>
-            <span>02 · CV</span>
-            <button type="button" onClick={() => setUsePaste(!usePaste)} className="uppercase hover:text-ink">
-              {usePaste ? "PDF yükle" : "metin yapıştır"}
-            </button>
-          </div>
-          {usePaste ? (
-            <textarea value={cvText} onChange={(e) => setCvText(e.target.value)} rows={11}
-              placeholder="CV metninizi yapıştırın" className={area} />
-          ) : (
-            <FilePick files={file ? [file] : []} onPick={(f) => setFile(f[0] ?? null)} />
-          )}
+  if (loading) return <Reading />;
+
+  if (result)
+    return (
+      <div ref={top} className="pt-14">
+        {result === DEMO_RESULT && (
+          <p className="mb-8 text-center text-sm text-faint">Bu kurgusal bir örnek. Kendi CV&apos;nle denemek için en alttan yeniden başla.</p>
+        )}
+        <ResultCard result={result} mode="aday" />
+        <div className="no-print mt-16 flex flex-wrap items-center justify-center gap-6 text-sm">
+          <button onClick={() => setResult(null)} className="rounded-full border border-line px-6 py-3 hover:border-ink">
+            Başka bir ilanla dene
+          </button>
+          <button onClick={() => window.print()} className="text-soft hover:text-ink">Raporu yazdır</button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-5">
-        <button disabled={loading} className={primary}>
-          {loading ? "Okunuyor…" : "Karşılaştır"} <span aria-hidden>→</span>
-        </button>
-        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-          {loading ? "ilan şartlara ayrılıyor, CV'de kanıt aranıyor · 30–60 sn" : "tek analiz · kayıt yok"}
-        </span>
-        {!loading && (
-          <button type="button" onClick={showDemo} className="ml-auto font-mono text-[11px] uppercase tracking-[0.14em] text-muted underline decoration-rule underline-offset-4 hover:text-ink">
-            örnek raporu gör
-          </button>
-        )}
-      </div>
-      {error && <p className="border-l-2 border-miss pl-4 text-miss">{error}</p>}
-      {result && (
-        <>
-          {result === DEMO_RESULT && (
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">örnek · kurgusal bir aday ve ilan</p>
+    );
+
+  return (
+    <form onSubmit={submit}>
+      <header className="pb-14 pt-20 text-center">
+        <h1 className="text-balance text-[40px] font-semibold leading-[1.05] tracking-[-0.025em] sm:text-[56px]">
+          Bu ilan seni istiyor mu?
+        </h1>
+        <p className="mx-auto mt-5 max-w-md text-balance text-lg leading-relaxed text-soft">
+          İlanı şart şart okur, her şartı CV&apos;nde kanıtıyla arar. Sonra sana en hızlı neyi kapatabileceğini söyler.
+        </p>
+      </header>
+
+      <div className="space-y-12">
+        <Step n={1} title="Hangi ilan?">
+          <JobInput value={job} onChange={setJob} />
+        </Step>
+
+        <Step n={2} title="Şimdi CV'n" show={jobReady}>
+          {paste ? (
+            <textarea value={cvText} onChange={(e) => setCvText(e.target.value)} rows={8}
+              placeholder="CV metnini yapıştır."
+              className="w-full resize-none rounded-2xl border border-line bg-white p-5 text-[17px] leading-relaxed outline-none placeholder:text-faint focus:border-cobalt" />
+          ) : (
+            <DropZone files={file ? [file] : []} onPick={(f) => setFile(f[0] ?? null)} />
           )}
-          <ResultCard result={result} mode="aday" />
-        </>
-      )}
+          <button type="button" onClick={() => setPaste(!paste)} className="mt-3 text-sm text-soft hover:text-ink">
+            {paste ? "PDF yüklemeyi tercih ederim" : "PDF'im yok, metin yapıştıracağım"}
+          </button>
+        </Step>
+
+        {error && <p className="rounded-xl bg-red-50 px-5 py-4 text-red-800">{error}</p>}
+
+        <div className="flex flex-col items-center gap-4 pt-2">
+          {jobReady && <Go disabled={!cvReady}>Karşılaştır</Go>}
+          <button type="button" onClick={() => { setJob(DEMO_JOB); setResult(DEMO_RESULT); }}
+            className="text-sm text-soft underline decoration-line underline-offset-4 hover:text-ink">
+            Önce bir örnek görmek istiyorum
+          </button>
+        </div>
+      </div>
+
+      <p className="mt-24 text-center text-sm leading-relaxed text-faint">
+        CV&apos;n kaydedilmez; yalnızca analiz süresince bellekte durur.
+        <br />
+        uyum bir ön değerlendirmedir. Yapay zekâ yanılabilir, karar her zaman senin.
+      </p>
     </form>
   );
 }
 
-function EmployerView() {
+type Row = { file: string; status: "sırada" | "okunuyor" | "tamam" | "hata"; result?: Result; error?: string };
+
+function EmployerFlow() {
   const [job, setJob] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
@@ -215,8 +240,7 @@ function EmployerView() {
   async function run(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (files.length === 0) return setError("En az bir CV (PDF) seçin.");
-    if (files.length > MAX_CANDIDATES) return setError(`En fazla ${MAX_CANDIDATES} CV seçebilirsiniz.`);
+    if (files.length > MAX_CANDIDATES) return setError(`En fazla ${MAX_CANDIDATES} CV seçebilirsin.`);
     setRows(files.map((f) => ({ file: f.name, status: "sırada" })));
     setOpen(null);
     setRunning(true);
@@ -236,61 +260,60 @@ function EmployerView() {
 
   const ranked = rows.map((r, i) => ({ ...r, i })).sort((a, b) => (b.result?.score ?? -1) - (a.result?.score ?? -1));
   const done = rows.filter((r) => r.status === "tamam" || r.status === "hata").length;
+  const jobReady = job.trim().length >= LIMITS.minJobChars;
 
   return (
-    <form onSubmit={run} className="space-y-8">
-      <div className="grid gap-5 md:grid-cols-2">
-        <JobSheet value={job} onChange={setJob} n="01" />
-        <div className={sheet}>
-          <div className={sheetLabel}>
-            <span>02 · Adaylar</span>
-            <span>{files.length > 0 ? `${files.length} dosya` : ""}</span>
+    <form onSubmit={run}>
+      <header className="pb-14 pt-20 text-center">
+        <h1 className="text-balance text-[40px] font-semibold leading-[1.05] tracking-[-0.025em] sm:text-[56px]">
+          Kim bu işe en yakın?
+        </h1>
+        <p className="mx-auto mt-5 max-w-md text-balance text-lg leading-relaxed text-soft">
+          Her aday aynı şart listesiyle, adsız ve gerekçeli olarak sıralanır. İsim, yaş, cinsiyet ve fotoğraf hesaba katılmaz.
+        </p>
+      </header>
+
+      <div className="space-y-12">
+        <Step n={1} title="İlan">
+          <JobInput value={job} onChange={setJob} />
+        </Step>
+        <Step n={2} title={`Adaylar (en fazla ${MAX_CANDIDATES})`} show={jobReady}>
+          <DropZone multiple files={files} onPick={setFiles} />
+        </Step>
+        {error && <p className="rounded-xl bg-red-50 px-5 py-4 text-red-800">{error}</p>}
+        {jobReady && (
+          <div className="flex justify-center">
+            <Go disabled={running || files.length === 0}>{running ? `Okunuyor · ${done}/${rows.length}` : "Sırala"}</Go>
           </div>
-          <FilePick multiple files={files} onPick={setFiles} />
-        </div>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-5">
-        <button disabled={running} className={primary}>
-          {running ? `Okunuyor ${done}/${rows.length}` : "Adayları sırala"} <span aria-hidden>→</span>
-        </button>
-        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-          her aday aynı şart listesiyle · adsız
-        </span>
-      </div>
-      {error && <p className="border-l-2 border-miss pl-4 text-miss">{error}</p>}
 
       {rows.length > 0 && (
-        <section className="border border-rule bg-sheet">
-          <div className="grid grid-cols-[2.5rem_3.5rem_1fr_auto] gap-4 border-b border-rule px-5 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-            <span>#</span>
-            <span>puan</span>
-            <span>aday</span>
-            <span className="hidden sm:block">şartlar</span>
-          </div>
-          <ol>
-            {ranked.map((r, rank) => (
-              <li key={r.i} className="border-b border-rule last:border-0">
-                <button type="button" disabled={!r.result} onClick={() => setOpen(open === r.i ? null : r.i)}
-                  className="grid w-full grid-cols-[2.5rem_3.5rem_1fr_auto] items-center gap-4 px-5 py-4 text-left hover:bg-paper/60">
-                  <span className="font-mono text-sm text-muted">{r.result ? String(rank + 1).padStart(2, "0") : "··"}</span>
-                  <span className="text-2xl font-semibold">{r.result ? r.result.score : ""}</span>
-                  <span>
-                    <span className="block text-[17px]">{r.result?.profile_label ?? r.file}</span>
-                    <span className="block font-mono text-[11px] text-muted">
-                      {r.result ? `${r.file} · ${r.result.met}/${r.result.total} şart` : r.error ? r.error : r.status}
-                    </span>
+        <ol className="mt-16 divide-y divide-line border-y border-line">
+          {ranked.map((r, rank) => (
+            <li key={r.i} className="rise">
+              <button type="button" disabled={!r.result} onClick={() => setOpen(open === r.i ? null : r.i)}
+                className="grid w-full grid-cols-[2rem_3rem_1fr] items-center gap-4 py-5 text-left sm:grid-cols-[2rem_3rem_1fr_auto]">
+                <span className="text-faint" style={{ fontFeatureSettings: "'tnum'" }}>{r.result ? rank + 1 : ""}</span>
+                <span className="text-2xl font-semibold" style={{ fontFeatureSettings: "'tnum'" }}>
+                  {r.result ? r.result.score : <span className="text-base font-normal text-faint">…</span>}
+                </span>
+                <span>
+                  <span className="block text-[17px]">{r.result?.profile_label ?? r.file}</span>
+                  <span className="block text-sm text-faint">
+                    {r.result ? `${r.result.met}/${r.result.total} şart · ${r.file}` : r.error ?? r.status}
                   </span>
-                  <span className="hidden sm:block">{r.result && <Strip reqs={r.result.requirements} />}</span>
-                </button>
-                {open === r.i && r.result && (
-                  <div className="border-t border-rule px-5 py-6 sm:px-10">
-                    <ResultCard result={r.result} mode="isveren" compact />
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
+                </span>
+                <span className="hidden sm:block">{r.result && <Strip reqs={r.result.requirements} />}</span>
+              </button>
+              {open === r.i && r.result && (
+                <div className="pb-10 pt-4">
+                  <ResultCard result={r.result} mode="isveren" compact />
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
       )}
     </form>
   );

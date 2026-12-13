@@ -1,4 +1,4 @@
-import type { Analysis, Requirement, Result, Verdict } from "./schema";
+import type { Analysis, Requirement, Result, Verdict, WhatIf } from "./schema";
 
 /** Must-haves count twice as much as nice-to-haves; a partial match earns half. */
 export const WEIGHT = { zorunlu: 2, tercih: 1 } as const;
@@ -18,6 +18,21 @@ export function verdictOf(score: number, reqs: Requirement[]): Verdict {
   return score >= 50 ? "orta" : "zayıf";
 }
 
+/** For every unmet row: the score if that one row became "var". Biggest gains first. */
+export function whatIf(reqs: Requirement[], limit = 3): WhatIf[] {
+  const now = scoreOf(reqs);
+  return reqs
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => r.status !== "var")
+    .map(({ r, i }) => ({
+      requirement: r.requirement,
+      score: scoreOf(reqs.map((x, k) => (k === i ? { ...x, status: "var" as const } : x))),
+    }))
+    .filter((w) => w.score > now)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
 export function toResult(a: Analysis): Result {
   const score = scoreOf(a.requirements);
   return {
@@ -26,5 +41,6 @@ export function toResult(a: Analysis): Result {
     verdict: verdictOf(score, a.requirements),
     met: a.requirements.filter((r) => r.status === "var").length,
     total: a.requirements.length,
+    what_if: whatIf(a.requirements),
   };
 }
