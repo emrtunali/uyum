@@ -1,6 +1,8 @@
 import type { Mode, Result } from "@/lib/schema";
 import { CREDIT, WEIGHT } from "@/lib/score";
 import { Circles, StatusDot } from "./marks";
+import type { Market } from "@/lib/market";
+import { pct } from "@/lib/tr";
 
 const VERDICT = { güçlü: "Güçlü uyum", orta: "Orta uyum", zayıf: "Zayıf uyum" } as const;
 
@@ -49,6 +51,83 @@ function Formula({ result }: { result: Result }) {
   );
 }
 
+const KIND_TEXT = {
+  eşik: "Çoğunda var, sende yok. Eleme sebebi olabilir; önce bunu kapat.",
+  avantaj: "Az kişide var, sende var. CV'nin en üstüne taşı.",
+  fark: "Az kişide var. Öğrenirsen öne geçersin.",
+  olağan: "",
+} as const;
+
+function MarketView({ market, score }: { market: Market; score: number }) {
+  const max = Math.max(...market.histogram, 1);
+  const mine = Math.min(9, Math.floor(score / 10));
+  const above = Math.round(market.percentile * 100);
+  return (
+    <div className="space-y-8">
+      <div>
+        <p className="text-lg leading-snug">
+          Bu role bakan <b>{market.peers}</b> adayın <b className="text-cobalt">{pct(above, "den")}</b> daha uyumlusun.
+        </p>
+        <div className="mt-4 flex h-24 items-end gap-1.5" aria-label="Puan dağılımı">
+          {market.histogram.map((n, i) => (
+            <div key={i} className="flex flex-1 flex-col items-center gap-1">
+              {i === mine && <span className="text-xs font-medium text-cobalt">sen</span>}
+              <div
+                className={`grow-y w-full rounded-t-[3px] ${i === mine ? "bg-cobalt" : "bg-line"}`}
+                style={{ height: `${Math.max(4, (n / max) * 72)}px`, animationDelay: `${i * 40}ms` }}
+                title={`${i * 10}–${i * 10 + 9}: ${n} kişi`}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="mt-1 flex justify-between text-xs text-faint">
+          <span>0</span>
+          <span>50</span>
+          <span>100</span>
+        </div>
+      </div>
+
+      {market.positions.length > 0 && (
+        <ul className="space-y-4">
+          {market.positions.slice(0, 6).map((p, i) => (
+            <li key={p.skill}>
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="flex items-center gap-2.5">
+                  <StatusDot status={p.you} />
+                  {p.skill}
+                </span>
+                <span className="text-sm text-soft" style={{ fontFeatureSettings: "'tnum'" }}>
+                  adayların {pct(p.peersHave * 100, "de")} var
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
+                <div
+                  className={`grow-x h-full rounded-full ${p.kind === "eşik" ? "bg-ink" : "bg-cobalt"}`}
+                  style={{ width: `${p.peersHave * 100}%`, animationDelay: `${200 + i * 70}ms` }}
+                />
+              </div>
+              {KIND_TEXT[p.kind] && <p className="mt-1.5 text-sm text-soft">{KIND_TEXT[p.kind]}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {market.demand.length > 0 && (
+        <div>
+          <p className="mb-3 text-sm text-soft">Bu rolün ilanları en çok bunları istiyor</p>
+          <div className="flex flex-wrap gap-2">
+            {market.demand.map((d) => (
+              <span key={d.skill} className="rounded-full border border-line px-3 py-1 text-sm">
+                {d.skill} <span className="text-faint">%{Math.round(d.share * 100)}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ResultCard({ result, mode, compact = false }: { result: Result; mode: Mode; compact?: boolean }) {
   const you = mode === "aday";
   return (
@@ -86,6 +165,17 @@ export function ResultCard({ result, mode, compact = false }: { result: Result; 
             ))}
           </ul>
         </Section>
+      )}
+
+      {result.market && (
+        <Section title={you ? "Diğer adaylar arasında" : "Bu rol için başvuranlar arasında"} delay={230}>
+          <MarketView market={result.market} score={result.score} />
+        </Section>
+      )}
+      {you && !result.market && result.contributed && (
+        <p className="text-sm text-faint">
+          Katkın kaydedildi. Bu rolde en az 5 kişi biriktiğinde diğer adaylarla karşılaştırma burada görünecek.
+        </p>
       )}
 
       {result.quick_wins.length > 0 && (

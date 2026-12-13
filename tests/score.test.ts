@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { scoreOf, verdictOf, toResult, whatIf } from "../lib/score.ts";
 import type { Requirement } from "../lib/schema.ts";
 
-const EMPTY = { profile_label: "", headline: "", top_move: { title: "", why: "" }, quick_wins: [], likely_questions: [], posting_signals: [] };
+const EMPTY = { profile_label: "", role_family: "Backend" as const, level: "junior" as const, headline: "", top_move: { title: "", why: "" }, quick_wins: [], likely_questions: [], posting_signals: [] };
 
 const r = (importance: Requirement["importance"], status: Requirement["status"]): Requirement => ({
-  requirement: "x", importance, status, evidence: "",
+  requirement: "x", skill: "x", importance, status, evidence: "",
 });
 
 test("must-haves weigh twice, partial matches earn half", () => {

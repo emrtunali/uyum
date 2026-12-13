@@ -37,8 +37,18 @@ body {
 }
 .rise { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
+/* bars grow into place */
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+.grow-x { transform-origin: left; animation: grow-x 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes grow-mid { from { transform: scaleX(0); opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+.grow-mid { transform-origin: center; animation: grow-mid 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.pop { animation: pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.grow-y { transform-origin: bottom; animation: grow-y 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .meet-left, .meet-right, .rise { animation: none; }
+  .meet-left, .meet-right, .rise, .grow-x, .grow-y, .grow-mid, .pop { animation: none; }
 }
 
 @media print {

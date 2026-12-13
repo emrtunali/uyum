@@ -1,4 +1,6 @@
 import * as z from "zod/v4";
+import type { Market } from "./market";
+import { LEVELS, ROLE_FAMILIES } from "./taxonomy.ts";
 
 export const MODES = ["aday", "isveren"] as const;
 export type Mode = (typeof MODES)[number];
@@ -10,6 +12,8 @@ export type Mode = (typeof MODES)[number];
  */
 export const RequirementSchema = z.object({
   requirement: z.string(),
+  // Short canonical name of the skill behind the requirement ("Docker", "İngilizce", "SQL"), for anonymous comparison.
+  skill: z.string(),
   importance: z.enum(["zorunlu", "tercih"]),
   status: z.enum(["var", "kısmen", "yok"]),
   // A short quote or paraphrase from the CV, or "CV'de geçmiyor".
@@ -19,6 +23,9 @@ export const RequirementSchema = z.object({
 export const AnalysisSchema = z.object({
   // Anonymous: role and level only, never a name.
   profile_label: z.string(),
+  // Fixed vocabularies so anonymous records can be compared across people.
+  role_family: z.enum(ROLE_FAMILIES),
+  level: z.enum(LEVELS),
   // One sentence a person would actually say: the strongest point and the biggest gap.
   headline: z.string(),
   requirements: z.array(RequirementSchema),
@@ -38,7 +45,15 @@ export type Requirement = z.infer<typeof RequirementSchema>;
 export type Analysis = z.infer<typeof AnalysisSchema>;
 export type Verdict = "güçlü" | "orta" | "zayıf";
 export type WhatIf = { requirement: string; score: number };
-export type Result = Analysis & { score: number; verdict: Verdict; met: number; total: number; what_if: WhatIf[] };
+export type Result = Analysis & {
+  score: number;
+  verdict: Verdict;
+  met: number;
+  total: number;
+  what_if: WhatIf[];
+  market?: Market | null;
+  contributed?: boolean;
+};
 
 export const LIMITS = {
   maxPdfBytes: 5 * 1024 * 1024,

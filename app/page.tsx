@@ -12,8 +12,9 @@ import { Circles, Strip } from "./marks";
 const MAX_CANDIDATES = 10;
 const READING_STEPS = ["İlanı şartlarına ayırıyorum", "Her şartı CV'nde arıyorum", "Kanıtları tartıyorum", "Puanı hesaplıyorum"];
 
-async function callApi(mode: Mode, job: string, cv: File | null, cvText: string): Promise<Result> {
+async function callApi(mode: Mode, job: string, cv: File | null, cvText: string, contribute = false): Promise<Result> {
   const fd = new FormData();
+  if (contribute) fd.set("contribute", "1");
   fd.set("mode", mode);
   fd.set("job", job);
   if (cv) fd.set("cv", cv);
@@ -32,9 +33,12 @@ export default function Home() {
         <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <Circles size={44} /> uyum
         </Link>
-        <button onClick={() => setMode(mode === "aday" ? "isveren" : "aday")} className="text-sm text-soft hover:text-ink">
-          {mode === "aday" ? "İşe alım mı yapıyorsun? →" : "← İş arıyorum"}
-        </button>
+        <span className="flex items-center gap-6 text-sm">
+          <Link href="/maas" className="text-soft hover:text-ink">Maaşlar</Link>
+          <button onClick={() => setMode(mode === "aday" ? "isveren" : "aday")} className="text-soft hover:text-ink">
+            {mode === "aday" ? "İşe alım mı yapıyorsun? →" : "← İş arıyorum"}
+          </button>
+        </span>
       </nav>
       {mode === "aday" ? (
         <Suspense>
@@ -138,6 +142,7 @@ function CandidateFlow() {
   const [file, setFile] = useState<File | null>(null);
   const [cvText, setCvText] = useState("");
   const [paste, setPaste] = useState(false);
+  const [contribute, setContribute] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(startWithDemo ? DEMO_RESULT : null);
@@ -151,7 +156,7 @@ function CandidateFlow() {
     setLoading(true);
     setError(null);
     try {
-      setResult(await callApi("aday", job, paste ? null : file, paste ? cvText : ""));
+      setResult(await callApi("aday", job, paste ? null : file, paste ? cvText : "", contribute));
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analiz yapılamadı.");
@@ -205,6 +210,16 @@ function CandidateFlow() {
           <button type="button" onClick={() => setPaste(!paste)} className="mt-3 text-sm text-soft hover:text-ink">
             {paste ? "PDF yüklemeyi tercih ederim" : "PDF'im yok, metin yapıştıracağım"}
           </button>
+          <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-white p-4 text-[15px] leading-snug">
+            <input type="checkbox" checked={contribute} onChange={(e) => setContribute(e.target.checked)} className="mt-1 accent-cobalt" />
+            <span>
+              Anonim sonucumu katkı olarak ekle
+              <span className="mt-1 block text-sm text-soft">
+                CV&apos;n değil; yalnızca rol, seviye, puan ve şartların var/yok durumu saklanır. Böylece senden sonra gelenler
+                diğer adaylarla karşılaştırılabilir.
+              </span>
+            </span>
+          </label>
         </Step>
 
         {error && <p className="rounded-xl bg-red-50 px-5 py-4 text-red-800">{error}</p>}
@@ -219,7 +234,7 @@ function CandidateFlow() {
       </div>
 
       <p className="mt-24 text-center text-sm leading-relaxed text-faint">
-        CV&apos;n kaydedilmez; yalnızca analiz süresince bellekte durur.
+        CV&apos;n hiçbir zaman kaydedilmez; yalnızca analiz süresince bellekte durur.
         <br />
         uyum bir ön değerlendirmedir. Yapay zekâ yanılabilir, karar her zaman senin.
       </p>

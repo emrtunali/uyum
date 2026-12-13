@@ -44,6 +44,33 @@ Rapor yukarıdan aşağı, en önemliden ayrıntıya doğru okunur:
 
 Logo ile puan aynı çizim: siyah daire ilan, mavi daire sen. Uyum arttıkça daireler iç içe geçiyor; analiz sürerken de birbirine doğru yaklaşıyor.
 
+### Senden önce gelenlerle karşılaştırma
+
+<img src="docs/market.png" alt="Diğer adaylar arasında: puan dağılımında 'sen' çubuğu, Docker için 'çoğunda var, sende yok' uyarısı" width="100%">
+
+Analizden önce bir kutu işaretleyebilirsin: **Anonim sonucumu katkı olarak ekle.** İşaretlersen CV'n değil, yalnızca rol ailesi, seviye, puan ve şartların var/yok durumu saklanır. Her katkı, senden sonra gelenlerin raporunu daha iyi yapar:
+
+- **Puan dağılımı.** Bu role bakan adaylar içinde nerede durduğun.
+- **Eşik beceriler.** Adayların çoğunda olup sende olmayanlar: "Çoğunda var, sende yok. Eleme sebebi olabilir."
+- **Fark yaratanlar.** Az kişide olan ve sende olanlar ("CV'nin en üstüne taşı") ya da öğrenirsen seni öne geçirecekler.
+- **Talep.** Bu rolün ilanlarının en çok istediği beceriler.
+
+Bir grupta 5'ten az kayıt varsa hiçbir şey gösterilmez. İşveren modunda hiçbir şey saklanmaz, çünkü o CV'ler başkalarına ait.
+
+### Maaşlar: belgeli, beyan, beklenti
+
+<img src="docs/maas.png" alt="Maaş sayfası: deneyim yılına göre belgeli maaş, beyan edilen maaş ve beklenti çubukları; sağda beklenti farkı" width="100%">
+
+`/maas` sayfasında herkes rolünü, toplam deneyimini, şehrini ve aylık net maaşını ya da beklentisini ekleyebilir. Ad, şirket ya da e-posta sorulmaz.
+
+- **Bordro eklersen rakam "belgeli" olur.** Bordro yalnızca net tutar, dönem ve para birimi için okunur; ad, T.C. kimlik numarası ve IBAN okunmaz. Okunduktan sonra silinir, saklanan tek şey "tutarlı / tutarsız" sonucudur. Net tutar yazdığın rakamdan %10'dan fazla saparsa ya da bordro son 13 aya ait değilse rakam belgesiz sayılır.
+- **Üç katman ayrı gösterilir.** Bordroyla doğrulanan maaşlar, beyan edilen maaşlar ve beklentiler. Sağdaki yüzde, beklentinin gerçek maaşın ne kadar üstünde olduğunu söyler.
+- **Ortanca ve orta yarı.** Ortalama yerine ortanca kullanılır; çubuk 25. ile 75. yüzdelik arasını gösterir. Tek bir uçuk rakam tabloyu bozmaz.
+
+"Belgeli", belgenin yazılan rakamla tutarlı olduğu anlamına gelir; sahte bir belgeyi ayırt etmenin garantisi değildir.
+
+> Henüz gerçek veri yokken sayfanın nasıl görüneceğini `/maas?ornek` kurgusal veriyle gösterir.
+
 ### Dürüstlük kuralları
 
 - Öneriler yalnızca iki şey söyleyebilir: CV'nde zaten olanı daha görünür yaz ya da eksik beceriyi gerçekten öğren. Deneyim uydurmak, abartmak, gizli anahtar kelime eklemek asla önerilmez.
@@ -75,12 +102,15 @@ Sağ üstteki **İşe alım mı yapıyorsun?** bağlantısı aynı motoru tersin
 | `lib/prompt.ts` | Şart çıkarma, kanıt arama, içgörü, adalet ve dürüstlük kuralları |
 | `lib/schema.ts` | Modelin döndürmek zorunda olduğu yapı (`requirements`, `top_move`, `quick_wins`, …) |
 | `lib/score.ts` | Ağırlıklı puan, hüküm kuralı ve `whatIf`: her eksik şart kapanınca puan ne olur |
+| `lib/market.ts` | Anonim katkılardan puan dağılımı, eşik ve fark yaratan beceriler |
+| `lib/salary.ts` | Maaş grupları (en az 5 kayıt), ortanca ve yüzdelikler, bordro tutarlılık kuralı |
+| `lib/store.ts` | Postgres (`DATABASE_URL`) ya da yerelde JSON dosyası |
 | `app/marks.tsx` | İki daire, durum noktaları ve aday şeridi (hepsi el yapımı SVG) |
 
 Birkaç karar:
 
 - **PDF ayrıştırıcı yok.** PDF Claude'a doğrudan `document` olarak gidiyor; iki sütunlu düzenler bozulmadan okunuyor.
-- **Veritabanı yok.** CV yalnızca isteğin belleğinde yaşıyor.
+- **CV hiç saklanmıyor.** CV yalnızca isteğin belleğinde yaşıyor. Veritabanına yalnızca izin verilen anonim özetler ve maaş kayıtları giriyor.
 - **Tek renk.** Mürekkep siyahı ve kobalt mavisi. Arayüzün geri kalanı boşluk.
 
 ## Çalıştır
@@ -95,7 +125,7 @@ npm run dev                    # http://localhost:3000
 npm test                       # puanlama, projeksiyon ve doğrulama testleri
 ```
 
-**Vercel'e yüklemek** için repoyu bağlayıp `ANTHROPIC_API_KEY` ortam değişkenini eklemen yeterli. İsteğe bağlı: `ANTHROPIC_MODEL` (varsayılan `claude-opus-5-5`) ve `RATE_LIMIT_PER_HOUR` (varsayılan 20).
+**Vercel'e yüklemek** için repoyu bağlayıp `ANTHROPIC_API_KEY` ortam değişkenini eklemen yeterli. Karşılaştırma ve maaş özellikleri için bir Postgres bağla (Vercel Marketplace'ten Neon ya da Supabase) ve `DATABASE_URL` değerini ekle; tablolar ilk istekte kendiliğinden oluşur. `DATABASE_URL` yoksa bu özellikler kapalı kalır, analiz çalışmaya devam eder. İsteğe bağlı: `ANTHROPIC_MODEL` (varsayılan `claude-opus-5-5`) ve `RATE_LIMIT_PER_HOUR` (varsayılan 20).
 
 ## Sınırlar
 

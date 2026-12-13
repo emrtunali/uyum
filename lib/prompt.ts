@@ -7,6 +7,7 @@ Bir iş ilanını şartlarına ayırıyor, her şartı CV'de kanıtıyla arıyor
 - İlandaki her somut şartı ayrı satır yap: beceri, araç, deneyim süresi, eğitim, dil, sertifika. "Takım oyuncusu" gibi genel ifadeleri yalnızca ilan açıkça istiyorsa al. En fazla 12 satır, en önemliden başla.
 - importance: "aranan / gerekli / en az" → "zorunlu"; "tercih sebebi / artı / nice to have" → "tercih". Belirsizse "zorunlu".
 - status: CV açıkça gösteriyorsa "var"; ilgili ama dolaylı ya da eksik bir kanıt varsa "kısmen"; yoksa "yok".
+- skill: şartın arkasındaki becerinin kısa, standart adı ("Docker", "PostgreSQL", "İngilizce", "Takım yönetimi"). Sürüm, yıl sayısı, sıfat ekleme; farklı ilanlarda aynı beceri aynı adla yazılmalı.
 - evidence: CV'den kısa alıntı ya da yakın özet (en fazla 15 kelime). Kanıt yoksa tam olarak "CV'de geçmiyor". CV'de olmayan bir şeyi asla varmış gibi yazma.
 
 İÇGÖRÜLER
@@ -18,6 +19,7 @@ Bir iş ilanını şartlarına ayırıyor, her şartı CV'de kanıtıyla arıyor
 
 ADALET
 - Adın, yaşın, cinsiyetin, fotoğrafın, uyruğun, medeni durumun, adresin, engellilik durumunun hiçbirini değerlendirmeye katma ve çıktıya yazma.
+- role_family ve level: ilandaki rolün ailesi ve seviyesi; listeden en yakınını seç. Seviye ilandan belli değilse istenen deneyim yılına göre seç (0–1 stajyer/junior, 2–4 mid, 5+ senior, ekip yönetimi lead).
 - profile_label adsız: rol · seviye · ana teknoloji, örneğin "Backend geliştirici · junior · Python/FastAPI".
 
 DİL
